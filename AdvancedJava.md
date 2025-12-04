@@ -378,3 +378,730 @@ Dùng để viết code **sạch, dễ mở rộng, dễ bảo trì, ít bug** �
 | I   | “Interface mỏng, đừng bắt Robot phải ăn cơm”              |
 | D   | “Chỉ inject interface – Spring làm hộ rồi”               |
 
+
+## 6. List, Set, Map khác nhau thế nào?
+Dưới đây là bảng so sánh chi tiết sự khác nhau giữa **List**, **Set** và **Map** trong Java (vì đây là ngôn ngữ phổ biến nhất khi nói về 3 khái niệm này). 
+
+| Tiêu chí                  | **List**                          | **Set**                              | **Map** (Dictionary/HashMap)          |
+|---------------------------|-----------------------------------|--------------------------------------|---------------------------------------|
+| **Thuộc Collection?**     | Có (java.util.List)               | Có (java.util.Set)                   | Không, thuộc java.util.Map            |
+| **Lưu trữ phần tử**       | Lưu các phần tử riêng lẻ          | Lưu các phần tử riêng lẻ             | Lưu cặp key → value                   |
+| **Trình tự (order)**      | Có thứ tự (theo vị trí chèn)      | Không thứ tự (trừ LinkedHashSet, SortedSet) | Không thứ tự (trừ LinkedHashMap, TreeMap) |
+| **Cho phép trùng lặp?**   | Cho phép (có thể có nhiều phần tử giống nhau) | Không cho phép trùng (phần tử duy nhất) | Key không trùng, value có thể trùng   |
+| **Index (chỉ số)**        | Có (truy cập bằng index 0, 1, 2…) | Không có index                       | Không có index, truy cập bằng key     |
+| **Ví dụ triển khai phổ biến** | ArrayList, LinkedList, Vector    | HashSet, LinkedHashSet, TreeSet      | HashMap, LinkedHashMap, TreeMap, Hashtable |
+| **Hiệu suất thêm/xóa/tìm** | Thêm cuối nhanh (ArrayList)<br>Thêm đầu/giữa chậm nếu phải dịch chuyển | Thêm/tìm/xóa rất nhanh O(1) với HashSet | Tìm/Thêm/Xóa theo key rất nhanh O(1) với HashMap |
+| **Dùng khi nào?**         | Cần danh sách có thứ tự, cho phép trùng, truy cập bằng index | Cần tập hợp các giá trị duy nhất (loại bỏ trùng lặp) | Cần ánh xạ key → value (tìm kiếm theo khóa) |
+| **Ví dụ thực tế**         | Danh sách sinh viên trong lớp, giỏ hàng (có thể mua 2 cái cùng loại) | Danh sách mã số sinh viên (không ai trùng), tập hợp các từ khóa unique | Từ điển (từ → nghĩa), thông tin người dùng (username → User object), cache |
+
+### Tóm tắt ngắn gọn bằng 1 câu mỗi cái:
+- **List**: là mảng động, có thứ tự, cho phép trùng, truy cập bằng chỉ số → giống như danh sách bình thường.
+- **Set**: là tập hợp không cho phép phần tử trùng, không quan tâm thứ tự (trừ vài loại đặc biệt) → dùng để lưu các giá trị unique.
+- **Map**: là bảng băm lưu cặp key-value, key phải duy nhất, dùng để tra cứu nhanh theo khóa → giống như từ điển.
+
+### So sánh nhanh bằng code Java:
+
+```java
+List<String> list = new ArrayList<>();
+list.add("A");
+list.add("A");        // được phép → size = 2
+
+Set<String> set = new HashSet<>();
+set.add("A");
+set.add("A");         // không thêm được lần 2 → size = 1
+
+Map<String, Integer> map = new HashMap<>();
+map.put("A", 100);
+map.put("A", 200);    // key "A" bị ghi đè → chỉ còn 1 entry, value = 200
+```
+
+## 7. ArrayList vs LinkedList → khi nào dùng cái nào?
+Dưới đây là bảng so sánh cực kỳ rõ ràng giữa **ArrayList** và **LinkedList** trong Java để bạn biết **khi nào nên dùng cái nào** (99% trường hợp bạn sẽ chọn đúng sau khi đọc xong).
+
+| Tiêu chí                     | **ArrayList** (thắng tuyệt đối)                  | **LinkedList** (chỉ dùng khi thật cần)                     |
+|------------------------------|----------------------------------------------------|-----------------------------------------------------------|
+| **Cấu trúc bên trong**       | Mảng động (dynamic array)                          | Danh sách liên kết đôi (doubly linked list)               |
+| **Truy cập ngẫu nhiên (get(i))** | Rất nhanh → **O(1)**                              | Chậm → **O(n)** (phải duyệt từ đầu hoặc cuối)             |
+| **Thêm cuối (add(E))**       | Rất nhanh (amortized O(1))                         | Rất nhanh O(1)                                            |
+| **Thêm đầu (add(0, E))**     | Rất chậm → **O(n)** (phải dịch hết mảng)           | Rất nhanh → **O(1)**                                      |
+| **Thêm/xóa giữa danh sách**  | Rất chậm → **O(n)** (phải dịch mảng)               | Nhanh hơn nếu đã có node → **O(1)** (nhưng tìm node vẫn O(n)) |
+| **Xóa phần tử**              | Chậm nếu xóa đầu/giữa → **O(n)**                   | Nhanh nếu đã có tham chiếu node → **O(1)**                |
+| **Bộ nhớ**                   | Tiết kiệm hơn (chỉ lưu dữ liệu + kích thước)       | Tốn bộ nhớ hơn rất nhiều (mỗi node cần 2 con trỏ next/prev) |
+| **Iterator fail-fast**       | Có (ném ConcurrentModificationException nhanh)    | Có                                                                |
+| **Dùng làm Queue/Deque**     | Không tốt                                          | Rất tốt (LinkedList implements Deque)                    |
+| **Tốc độ tổng thể thực tế**  | Nhanh hơn 3-10 lần trong hầu hết các trường hợp thực tế | Chỉ nhanh hơn khi thêm/xóa đầu rất nhiều lần             |
+
+### Khi nào dùng ArrayList? (99% các trường hợp)
+```java
+// Dùng ArrayList trong các trường hợp sau:
+- Đọc dữ liệu nhiều (get(i), for loop thông thường)
+- Thêm cuối là chính (đọc file, nhận dữ liệu từ DB, API...)
+- Duyệt bằng for thông thường hoặc for-each
+- Danh sách không thay đổi kích thước quá thường xuyên ở đầu/giữa
+- Muốn tiết kiệm RAM
+Ví dụ thực tế: danh sách sản phẩm, danh sách bài viết, danh sách user từ DB, cache, v.v.
+```
+
+### Khi nào mới dùng LinkedList? (chỉ ~1% trường hợp)
+```java
+// Chỉ dùng LinkedList khi bạn rơi vào 1 trong các trường hợp sau:
+1. Thêm/xóa ở đầu danh sách cực kỳ thường xuyên (hàng chục nghìn lần/giây)
+2. Cần implement Queue hoặc Deque mà dùng thêm/xóa ở cả 2 đầu rất nhiều
+   → Ví dụ: LRU Cache thủ công, thuật toán cần dequeue nhanh cả 2 đầu
+3. Bạn cần chèn/xóa phần tử ở giữa danh sách cực kỳ nhiều và đã có tham chiếu đến node đó
+
+LinkedList list = new LinkedList<>();
+list.addFirst(...);   // O(1)
+list.addLast(...);    // O(1)
+list.removeFirst();   // O(1)
+```
+
+### Tóm tắt 1 câu để đời (nhớ mãi không quên):
+> **"Mở miệng ra là dùng ArrayList, trừ khi bạn thêm/xóa ở đầu hàng triệu lần thì mới lôi LinkedList ra"**
+
+### Thực tế benchmark (Java 17+)
+```java
+// Thêm 1 triệu phần tử vào cuối
+ArrayList:  ~50-80ms
+LinkedList: ~90-120ms (chậm hơn chút)
+
+// get(500000) 1 triệu lần
+ArrayList:  ~30-50ms
+LinkedList: ~6-8 GIÂY (chậm hơn 200 lần!)
+
+// Thêm đầu 100.000 lần
+ArrayList:  ~3-5 giây
+LinkedList: ~8-15ms (nhanh hơn hàng trăm lần)
+```
+
+**Kết luận cuối cùng của dân dev kinh nghiệm 10+ năm:**
+- 95% lập trình viên không bao giờ cần dùng LinkedList.
+- Nếu bạn đang phân vân → cứ dùng **ArrayList** là đúng.
+- Chỉ chuyển sang LinkedList khi profiler chứng minh bạn đang bottleneck vì thêm/xóa đầu quá nhiều.
+
+## 8. HashSet vs TreeSet?
+
+Đây là bảng so sánh cực kỳ thực tế giữa **HashSet** và **TreeSet** trong Java – giúp bạn biết **khi nào dùng cái nào** chỉ trong 10 giây.
+
+| Tiêu chí                    | **HashSet** (99% trường hợp dùng cái này)                  | **TreeSet** (chỉ dùng khi thật sự cần)                     |
+|-----------------------------|-------------------------------------------------------------|------------------------------------------------------------|
+| **Cấu trúc bên trong**      | Hashtable (bảng băm)                                        | Red-Black Tree (cây cân bằng)                              |
+| **Thứ tự phần tử**          | Không có thứ tự gì cả (ngẫu nhiên)                          | Luôn luôn được sắp xếp (sorted) theo thứ tự tự nhiên hoặc Comparator |
+| **Tốc độ thêm**             | Siêu nhanh → **O(1)**                                       | Chậm hơn → **O(log n)**                                    |
+| **Tốc độ chứa (contains)**  | Siêu nhanh → **O(1)**                                       | Chậm hơn → **O(log n)**                                    |
+| **Tốc độ xóa**              | Siêu nhanh → **O(1)**                                       | **O(log n)**                                               |
+| **Cho phép null?**          | Có (cho phép 1 phần tử null)                                | Không cho phép null (ném NullPointerException)             |
+| **Bộ nhớ**                  | Tiết kiệm hơn                                               | Tốn bộ nhớ hơn (mỗi node có left/right/parent + color)     |
+| **Duy trì thứ tự chèn?**    | Không                                                       | Không (chỉ duy trì thứ tự sorted)                          |
+| **Có thể lấy min/max nhanh?**| Không (phải duyệt hết)                                      | Rất nhanh: first(), last(), lower(), higher(), ceiling()... |
+| **Duyệt theo thứ tự sorted**| Không thể (phải copy sang TreeSet hoặc sort lại)            | Có sẵn, duyệt tự động theo thứ tự                          |
+| **Triển khai thêm**         | Không implements SortedSet hay NavigableSet                 | Implements SortedSet + NavigableSet → có nhiều method hay  |
+
+### Khi nào dùng HashSet? (99.9% trường hợp)
+```java
+// Dùng HashSet khi bạn chỉ cần:
+// - Loại bỏ trùng lặp
+// - Kiểm tra contains(...) siêu nhanh
+// - Không quan tâm thứ tự
+
+Set<String> tags = new HashSet<>();           // tag cloud
+Set<Long> seenUserIds = new HashSet<>();      // tránh xử lý trùng user
+Set<String> blacklist = new HashSet<>();      // kiểm tra nhanh có bị block không
+```
+
+### Khi nào mới dùng TreeSet? (chỉ những trường hợp sau)
+| Trường hợp cụ thể                                | Ví dụ thực tế                                  | Method hay dùng                  |
+|--------------------------------------------------|------------------------------------------------|----------------------------------|
+| Cần danh sách unique + luôn luôn sắp xếp         | Top 10 người dùng giàu nhất, danh sách từ vựng | treeSet.first(), last()          |
+| Cần tìm phần tử lớn nhất/nhỏ nhất nhanh          | Game leaderboard (không trùng tên)             | first(), last()                  |
+| Cần tìm "sàn" hoặc "trần" của một giá trị        | Tìm đơn hàng gần nhất nhỏ hơn 1000đ            | floor(), ceiling(), lower()      |
+| Cần duyệt theo thứ tự tăng/giảm dần tự nhiên     | In ra tất cả các từ unique theo thứ tự alphabet| for(String s : treeSet)          |
+| Cần subSet, headSet, tailSet                     | Lấy tất cả điểm từ 80 đến 100                  | subSet(80, true, 100, true)      |
+
+### Tóm tắt 1 câu để đời:
+> **"Chỉ cần unique → HashSet.  
+> Cần unique + sorted hoặc min/max nhanh → mới dùng TreeSet."**
+
+### Benchmark thực tế (1 triệu phần tử)
+| Thao tác               | HashSet        | TreeSet         | Chênh lệch         |
+|------------------------|----------------|-----------------|--------------------|
+| add() 1 triệu phần tử  | ~180ms         | ~620ms          | chậm ~3.5 lần      |
+| contains() 1 triệu lần | ~90ms          | ~380ms          | chậm ~4 lần        |
+| Duyệt hết              | ~45ms          | ~75ms           | chậm chút          |
+
+### Kết luận cuối cùng của dev senior:
+- **99% dự án thực tế → dùng HashSet là đủ, nhanh hơn rất nhiều**
+- Chỉ chuyển sang TreeSet khi bạn thực sự cần các tính năng sorted hoặc first()/last()/floor()/ceiling()
+- Nếu cần vừa nhanh, vừa sorted → hãy dùng **HashMap + Stream.sorted().distinct()** khi cần, chứ đừng dùng TreeSet làm mặc định
+
+## 9. HashMap vs TreeMap?
+
+Đây là bảng so sánh **HashMap vs TreeMap** cực kỳ thực tế – đọc xong 15 giây là biết chính xác nên dùng cái nào trong mọi tình huống!
+
+| Tiêu chí                     | **HashMap** (99% trường hợp dùng cái này)                     | **TreeMap** (chỉ dùng khi thật sự cần)                          |
+|------------------------------|----------------------------------------------------------------|------------------------------------------------------------------|
+| **Cấu trúc bên trong**       | Hashtable (mảng + danh sách liên kết / cây từ Java 8)          | Red-Black Tree (cây tự cân bằng)                                 |
+| **Thứ tự key**               | Không có thứ tự gì cả (ngẫu nhiên)                             | Luôn luôn được sắp xếp theo key (tự nhiên hoặc Comparator)      |
+| **Tốc độ get/put/remove**    | Siêu nhanh → **O(1)** trung bình                               | Chậm hơn → **O(log n)**                                          |
+| **Cho phép null key?**       | Có (chỉ 1 null key)                                            | Không cho phép null key (ném NullPointerException)              |
+| **Cho phép null value?**     | Có (nhiều null value được)                                     | Có                                                               |
+| **Bộ nhớ**                   | Tiết kiệm                                                      | Tốn hơn ~2-3 lần (mỗi node có left/right/parent + color)        |
+| **Duy trì thứ tự chèn?**     | Không                                                          | Không (chỉ duy trì thứ tự sorted theo key)                       |
+| **Có thể lấy min/max key nhanh?** | Không (phải duyệt hết)                                    | Rất nhanh: firstKey(), lastKey(), pollFirstEntry()...            |
+| **Lấy các key nhỏ hơn/lớn hơn X?** | Không có method sẵn                                       | Có: headMap(X), tailMap(X), subMap(from, to)                     |
+| **Duyệt theo thứ tự key tăng dần** | Không (phải sort lại)                                      | Có sẵn, duyệt tự nhiên là đã sorted                              |
+| **Triển khai thêm**          | Không implements SortedMap / NavigableMap                      | Implements SortedMap + NavigableMap → cực nhiều method hay       |
+
+### Khi nào dùng HashMap? (99%+ dự án thực tế)
+```java
+// Dùng HashMap trong hầu hết mọi trường hợp:
+Map<String, User> userCache = new HashMap<>();           // cache user
+Map<Long, Order> orders = new HashMap<>();               // tra cứu order theo id
+Map<String, String> config = new HashMap<>();            // cấu hình app
+Map<String, Object> jsonObject = new HashMap<>();        // parse JSON
+```
+
+### Khi nào mới dùng TreeMap? (chỉ những trường hợp đặc biệt sau)
+
+| Tình huống thực tế                                    | Ví dụ cụ thể                                   | Method hay dùng                          |
+|-------------------------------------------------------|------------------------------------------------|------------------------------------------|
+| Cần các key luôn luôn được sắp xếp                    | In ra báo cáo theo tên khách hàng A→Z          | for (String key : treeMap.keySet())      |
+| Cần lấy key lớn nhất / nhỏ nhất nhanh                 | Người giàu nhất, điểm cao nhất                 | treeMap.lastKey(), treeMap.firstKey()    |
+| Cần lấy tất cả key ≤ X hoặc ≥ X                       | Tìm tất cả đơn hàng trước ngày 2024-01-01      | treeMap.headMap(date), tailMap(date)     |
+| Cần floorKey, ceilingKey, lowerKey, higherKey         | Tìm giá gần nhất ≤ 1000                        | floorKey(1000), ceilingKey(1000)         |
+| Làm leaderboard có thứ hạng tự động                   | Top 100 người chơi theo điểm                   | treeMap.descendingMap()                  |
+| Cần range query (từ key A đến key B)                  | Lấy tất cả user có username từ "a" đến "m"     | subMap("a", true, "n", false)            |
+
+### Tóm tắt 1 câu để đời:
+> **"Chỉ cần tra cứu nhanh theo key → HashMap.  
+> Cần tra cứu nhanh + key luôn sorted hoặc cần min/max/floor/ceiling → mới dùng TreeMap."**
+
+### Benchmark thực tế (Java 17+, 1 triệu phần tử)
+
+| Thao tác                    | HashMap        | TreeMap         | Chênh lệch          |
+|-----------------------------|----------------|-----------------|---------------------|
+| put() 1 triệu phần tử       | ~220ms         | ~780ms          | chậm ~3.5 lần       |
+| get() 1 triệu lần           | ~110ms         | ~520ms          | chậm ~5 lần         |
+| Duyệt hết (keySet)          | ~60ms          | ~95ms           | chậm chút           |
+
+### Bonus: Có thằng thứ 3 ngon hơn cả hai trong nhiều trường hợp
+```java
+// Từ Java 8 trở đi, nếu bạn cần thứ tự chèn → dùng LinkedHashMap
+Map<String, String> map = new LinkedHashMap<>();   // vừa nhanh O(1), vừa giữ thứ tự chèn
+
+// Nếu cần vừa nhanh, vừa sorted khi cần → dùng HashMap bình thường + Stream khi cần
+map.entrySet().stream()
+   .sorted(Map.Entry.comparingByKey())
+   .forEach(...);
+```
+
+### Kết luận cuối cùng của dev 15+ năm kinh nghiệm:
+- **99.9% trường hợp → dùng HashMap là đúng và nhanh nhất**
+- TreeMap chỉ dùng khi bạn thực sự cần các tính năng SortedMap / NavigableMap
+- Nếu cần giữ thứ tự chèn → dùng LinkedHashMap
+- Đừng bao giờ dùng TreeMap làm map mặc định
+
+## 10. Iterator là gì?
+
+### Iterator là gì? 
+**Iterator là “cái remote” để bạn duyệt từng phần tử trong một Collection (List, Set, Queue…) một cách an toàn và thống nhất.**
+
+Nó giống như bạn cầm remote TV bấm nút “next” để chuyển kênh, chứ không cần biết bên trong TV hoạt động thế nào.
+
+### Tại sao cần Iterator mà không dùng for bình thường?
+| Trường hợp                              | Dùng for i++ hoặc for-each                  | Dùng Iterator                                   |
+|-----------------------------------------|---------------------------------------------|-------------------------------------------------|
+| List (ArrayList, LinkedList)            | Dùng được cả hai                            | Cũng được, nhưng ít dùng                        |
+| Set (HashSet, TreeSet)                  | Không có index → không dùng for i++ được    | Bắt buộc phải dùng Iterator hoặc for-each       |
+| Trong lúc duyệt mà muốn xóa phần tử     | for-each sẽ ném **ConcurrentModificationException** | Iterator cho phép xóa an toàn bằng `it.remove()` |
+| Muốn duyệt từ cuối về đầu (ListIterator) | Phải viết tay                               | ListIterator có previous() sẵn                  |
+
+### 3 method quan trọng nhất của Iterator
+```java
+Iterator<String> it = list.iterator();
+
+it.hasNext()  // còn phần tử để duyệt không? → true/false
+it.next()     // lấy phần tử kế tiếp (và di chuyển con trỏ)
+it.remove()   // xóa phần tử vừa next() một cách an toàn
+```
+
+### Ví dụ thực tế – 99% dev dùng thế này
+```java
+// 1. Duyệt bình thường
+Iterator<String> it = set.iterator();
+while (it.hasNext()) {
+    String s = it.next();
+    System.out.println(s);
+}
+
+// 2. Xóa trong khi duyệt (rất hay gặp!)
+Iterator<User> it = users.iterator();
+while (it.hasNext()) {
+    User u = it.next();
+    if (u.getAge() < 18) {
+        it.remove();        // an toàn, không lỗi
+    }
+}
+
+// Không được làm thế này (sai, ném lỗi):
+for (User u : users) {
+    if (u.getAge() < 18) {
+        users.remove(u);    // ConcurrentModificationException!
+    }
+}
+```
+
+### Có mấy loại Iterator?
+| Loại                | Dùng cho           | Method đặc biệt                          |
+|---------------------|--------------------|------------------------------------------|
+| **Iterator**        | Tất cả Collection  | hasNext(), next(), remove()              |
+| **ListIterator**    | Chỉ List           | + previous(), hasPrevious(), add(), set()|
+| **Spliterator**     | Java 8+ (parallel) | dùng cho Stream.parallel(), thử chia nhỏ |
+
+### Tóm tắt 1 câu để đời:
+> **“Dùng for-each khi chỉ đọc.  
+> Dùng Iterator khi cần xóa (hoặc sửa) phần tử trong lúc duyệt.”**
+
+### Mẹo nhớ nhanh
+- `for-each` → chỉ để **xem**
+- `Iterator` → để **xóa an toàn**
+- `ListIterator` → để đi **tới và lùi** (chỉ List mới có)
+
+## 11. Fail-fast vs Fail-safe iterator.
+
+
+| Đặc điểm               | **Fail-fast Iterator**                           | **Fail-safe Iterator**                              |
+|------------------------|--------------------------------------------------|-----------------------------------------------------|
+| Ném lỗi khi modify?    | Có → ném **ConcurrentModificationException** ngay lập tức | Không ném lỗi, tiếp tục chạy bình thường            |
+| Collection nào dùng?   | ArrayList, HashMap, HashSet, … (hầu hết Collection thông thường) | CopyOnWriteArrayList, ConcurrentHashMap, CopyOnWriteArraySet |
+| Cách hoạt động         | Dùng **modCount** (số lần cấu trúc bị thay đổi) để kiểm tra | Làm việc trên **bản sao (clone)** của dữ liệu gốc   |
+| An toàn đa luồng?      | Không an toàn                                    | An toàn đa luồng (thread-safe)                      |
+| Hiệu suất              | Rất nhanh                                        | Chậm hơn (vì copy mảng mỗi lần thay đổi hoặc iterator tạo) |
+
+
+> “Fail-fast iterator là iterator của các Collection thông thường như ArrayList, HashMap, HashSet. Nó kiểm tra biến modCount – mỗi lần Collection bị thay đổi cấu trúc (add, remove, clear), modCount tăng lên. Nếu trong lúc duyệt mà modCount thay đổi → ném ngay ConcurrentModificationException.  
+> Ngược lại, Fail-safe iterator là của các class concurrent như CopyOnWriteArrayList và ConcurrentHashMap. Chúng hoạt động trên một bản sao (snapshot) của dữ liệu tại thời điểm tạo iterator, nên dù có thread khác thêm/xóa thì iterator vẫn duyệt bình thường, không ném lỗi. Đổi lại là tốn bộ nhớ và chậm hơn khi ghi.”
+
+### Ví dụ thực tế (phải nhớ để đưa ra)
+
+```java
+// Fail-fast → nổ ngay
+List<String> list = new ArrayList<>();
+list.add("A"); list.add("B"); list.add("C");
+
+for (String s : list) {           // hoặc Iterator
+    if ("B".equals(s)) {
+        list.remove(s);           // ConcurrentModificationException!
+    }
+}
+
+// Fail-safe → chạy ngon lành
+List<String> safeList = new CopyOnWriteArrayList<>();
+safeList.add("A"); safeList.add("B"); safeList.add("C");
+
+for (String s : safeList) {
+    if ("B".equals(s)) {
+        safeList.remove(s);       // OK, không lỗi, nhưng "B" vẫn được in vì iterator dùng bản sao cũ
+    }
+}
+```
+
+### Câu hỏi interviewer 99% sẽ hỏi tiếp + trả lời chuẩn
+
+1. **“ConcurrentHashMap iterator fail-fast hay fail-safe?”**  
+   → **Fail-safe** (weakly consistent). Có thể thấy một số thay đổi của thread khác, nhưng không bao giờ ném ConcurrentModificationException.
+
+2. **“Tại sao CopyOnWriteArrayList lại chậm khi thêm phần tử?”**  
+   → Vì mỗi lần add/remove đều phải **copy toàn bộ mảng** → O(n). Nên chỉ dùng khi **đọc cực nhiều, ghi cực ít** (ví dụ: danh sách listener, blacklist ít thay đổi).
+
+3. **“Khi nào nên dùng fail-safe?”**  
+   → Khi cần duyệt collection trong môi trường đa luồng mà không muốn lock toàn bộ, và chấp nhận dữ liệu có thể hơi cũ (event listeners, configuration list, immutable cache key list…).
+
+### Mẹo ghi điểm 10/10
+Kết thúc bằng 1 câu:
+> “Tóm lại: Fail-fast = nhanh, phát hiện lỗi sớm, dùng trong single-thread hoặc khi đã đồng bộ bên ngoài. Fail-safe = thread-safe, không ném lỗi, dùng cho đọc nhiều – ghi ít trong môi trường đa luồng.”
+
+## 12. String immutable
+
+**Trả lời trong 15 giây**  
+“String là immutable nghĩa là khi tạo ra thì không thể thay đổi nội dung. Mọi method như concat(), replace() đều trả về String mới. Điều này giúp String an toàn đa luồng, tiết kiệm bộ nhớ nhờ String pool, và có thể dùng làm key trong HashMap.”
+
+**Trả lời đầy đủ **  
+> “String được thiết kế immutable vì 3 lý do chính:  
+> 1. Thread-safe: nhiều thread cùng dùng 1 String mà không sợ bị thay đổi.  
+> 2. Tiết kiệm bộ nhớ nhờ String Pool: các String giống nhau chỉ lưu 1 lần trong pool (ví dụ: "hello" ở mọi nơi đều trỏ cùng 1 object).  
+> 3. Bảo mật & hiệu suất: dùng làm key trong HashMap an toàn vì hashCode không đổi.  
+> Khi gọi s = s.concat(" world"), Java không sửa String cũ mà tạo String mới → String cũ vẫn giữ nguyên.  
+> Nhược điểm: nếu nối chuỗi nhiều lần trong vòng lặp → sinh nhiều object tạm → chậm và tốn RAM → nên dùng StringBuilder.”
+
+**Ví dụ thực tế**  
+```java
+String a = "hello";
+String b = "hello";
+System.out.println(a == b); // true → cùng 1 object nhờ String pool
+
+String c = a.concat(" world");
+System.out.println(a); // vẫn là "hello" → không đổi
+```
+
+**Câu hỏi interviewer hay hỏi tiếp + trả lời chuẩn**  
+- “Nối chuỗi nhiều lần thì làm sao?” → Dùng StringBuilder hoặc String.join().  
+- “String trong pool lưu ở đâu?” → Heap, khu vực riêng gọi là String Pool (Java 7 trở đi).  
+- “Làm sao đưa String vào pool?” → Dùng intern() → ví dụ: str.intern().
+
+**Mẹo ghi điểm 10/10**  
+Kết thúc bằng câu thực tế:  
+“Trong dự án mình, mình luôn dùng String làm key cache, token, config key vì immutable. Còn log, build message thì dùng StringBuilder để tránh tạo rác.”
+
+### Tổng kết nhanh để bạn nhớ mãi
+- ConcurrentHashMap → dùng khi cần Map thread-safe + hiệu suất cao (luôn chọn nó!).  
+- String immutable → an toàn, tiết kiệm, dùng làm key → nhưng nối nhiều thì dùng StringBuilder.
+
+## 13. Type erasure là gì? Ảnh hưởng gì?
+### Type Erasure là gì? (Giải thích cực dễ hiểu)
+
+**Type Erasure** (Xóa kiểu generic) là cách mà **JVM (máy ảo Java)** xử lý **generic** (`<T>`, `<E>`, `List<String>`, `Map<K,V>`, …) khi **biên dịch và chạy**.
+
+**Câu chuyện đơn giản như thế này:**
+
+- Khi bạn **viết code**: `List<String> list = new ArrayList<>();` → bạn thấy rõ là danh sách chỉ chứa String.
+- Khi **biên dịch** (javac): Java vẫn giữ generic để **kiểm tra type-safety** (bắt lỗi nếu bạn add int vào List<String>).
+- Khi **chạy trên JVM** (runtime): Java **xóa hết mọi thông tin generic** → tất cả `List<String>`, `List<Integer>`, `List<Cat>` đều trở thành **chỉ là `List` (raw type)** mà thôi!
+
+→ Đây chính là **Type Erasure**.
+
+### Minh họa trực quan
+
+```java
+List<String> strings = new ArrayList<>();
+List<Integer> numbers = new ArrayList<>();
+List<Cat> cats = new ArrayList<>();
+
+System.out.println(strings.getClass() == numbers.getClass()); // true
+System.out.println(strings.getClass() == cats.getClass());    // true
+System.out.println(strings.getClass().getName());             // java.util.ArrayList
+```
+
+→ Dù bạn viết `<String>`, `<Integer>`, hay `<Cat>`, thì **trên JVM chúng đều là cùng một class: `ArrayList`**.
+
+### Type Erasure làm gì khi biên dịch?
+
+| Trước biên dịch                          | Sau khi Type Erasure (bytecode)                     |
+|-------------------------------------------|-----------------------------------------------------|
+| `List<String> list = new ArrayList<>();`  | `List list = new ArrayList();`                      |
+| `list.add("hello");`                      | `list.add((Object)"hello");` → ép kiểu ngầm         |
+| `String s = list.get(0);`                 | `String s = (String) list.get(0);` → cần cast       |
+| `public void print(List<String> list)`    | `public void print(List list)` (signature bị xóa)   |
+
+### Ảnh hưởng thực tế của Type Erasure (rất quan trọng)
+
+| Hậu quả                                           | Ví dụ cụ thể                                                                                 | Có nghiêm trọng không? |
+|---------------------------------------------------|-----------------------------------------------------------------------------------------------|-----------------------|
+| 1. Không thể kiểm tra generic ở runtime           | ```java
+| 2. Không tạo được generic array                  | ```java<br>List<String>[] arrays = new List<String>[10]; // LỖI biên dịch<br>```              | Phải dùng wildcard    |
+| 3. Một số reflection bị hạn chế                   | `method.getGenericParameterTypes()` vẫn lấy được (vì giữ trong metadata), nhưng instance thì mất | Trung bình            |
+| 4. Dễ bị lỗi khi dùng raw type + cast            | ```java<br>List list = new ArrayList();<br>list.add(123);<br>List<String> bad = (List<String>) list; // Không báo lỗi, runtime ClassCastException khi get<br>``` | Dễ gây bug khó tìm    |
+| 5. Không thể overload phương thức chỉ khác generic| ```java<br>void process(List<String> list) { }<br>void process(List<Integer> list) { } // LỖI: trùng signature sau erasure<br>``` | Bắt buộc phải đổi tên |
+
+### Những thứ "may mắn" KHÔNG bị xóa (vẫn dùng được ở runtime)
+
+| Giữ lại ở runtime                             | Cách dùng thực tế                                     |
+|-----------------------------------------------|-------------------------------------------------------|
+| Generic trong **signature của method/class** (dưới dạng metadata) | Reflection: `method.getGenericParameterTypes()`       |
+| Generic trong **exception throws**            | `catch (MyException<String> e)` → vẫn hoạt động       |
+| `Class<T>` (ParameterizedType)               | Dùng thư viện như Jackson, Gson, Spring               |
+
+### Cách "lách luật" Type Erasure (khi thật sự cần)
+
+```java
+// Cách 1: Truyền Class<T> vào (phổ biến nhất)
+public <T> T fromJson(String json, Class<T> clazz) {
+    return gson.fromJson(json, clazz);
+}
+
+// Cách 2: Dùng abstract class + anonymous class (Jackson, Retrofit dùng cách này)
+JsonAdapter<List<String>> adapter = new JsonAdapter<List<String>>() {}.getType();
+// → lấy được TypeToken ở runtime
+```
+
+### Tóm tắt siêu ngắn – nhớ mãi không quên
+
+| Câu hỏi                          | Trả lời                                                                 |
+|----------------------------------|-------------------------------------------------------------------------|
+| Type Erasure là gì?              | JVM xóa hết thông tin generic (`<T>`) khi chạy → chỉ còn raw type      |
+| Tại sao phải xóa?                | Vì Java phải tương thích ngược với code cũ trước Java 5 (2004)          |
+| Mất gì ở runtime?                | Mất hết `<T>` → `List<String>` và `List<Integer>` là cùng một class     |
+| Có kiểm tra `instanceof List<String>` được không? | Không → lỗi biên dịch                                                   |
+| Có tạo `new T()` hoặc `T[]` được không? | Không được                                                              |
+| Làm sao biết kiểu generic ở runtime? | Phải truyền `Class<T>` hoặc dùng trick reflection (TypeToken)           |
+
+**Kết luận cuối cùng:**
+
+> **Type Erasure là cái giá Java phải trả để giữ backward compatibility từ năm 2004.**  
+> Nó gây phiền phức thật, nhưng nhờ có các pattern (Class<T>, TypeToken, reflection) nên hầu hết thư viện lớn (Spring, Hibernate, Gson, Jackson, Retrofit…) vẫn xử lý generic ngon lành.
+
+Bạn chỉ cần nhớ 1 câu:  
+**"Ở compile-time: generic có, an toàn tuyệt đối. Ở runtime: generic mất sạch!"**
+
+## 14. Wildcard: ?, ? extends, ? super khác gì nhau?
+### Wildcard trong Java Generics – Giải thích thật đơn giản, dễ hiểu nhất
+
+Có 3 loại wildcard chính:
+
+1. `?` thôi  
+2. `? extends …`  
+3. `? super …`
+
+Mình sẽ giải thích từng loại bằng cách trả lời 2 câu hỏi quan trọng nhất mà compiler luôn hỏi khi bạn dùng List:
+
+- Mình có được **lấy phần tử ra** không? Nếu được thì lấy ra dưới dạng kiểu gì?  
+- Mình có được **thêm phần tử vào** không? Nếu được thì thêm kiểu gì?
+
+| Wildcard                    | Lấy ra (get) được không? → kiểu gì?          | Thêm vào (add) được không? → kiểu gì?                  | Ví dụ dễ hình dung nhất                                      |
+|-----------------------------|------------------------------------------------|---------------------------------------------------------|-------------------------------------------------------------|
+| `List<?>`                   | Được, nhưng chỉ coi là **Object**            | Không được (chỉ được add null)                          | “Tôi chỉ biết đây là 1 cái List gì đó, tôi chỉ dám đọc thôi” |
+| `List<? extends Animal>`    | Được, an toàn coi là **Animal**              | Không được (chỉ null)                                   | “Tôi biết chắc bên trong toàn là Animal hoặc con của nó (Dog, Cat…), nên lấy ra tôi dám ép về Animal. Nhưng thêm vào thì chịu, lỡ nó là List<Cat> thì thêm Dog vào là chết!” |
+| `List<? super Dog>`         | Được, nhưng chỉ coi là **Object**            | Được thêm **Dog** và **con của Dog**                    | “Tôi biết cái List này có thể chứa được Dog (có thể là List<Dog>, List<Animal>, hoặc thậm chí List<Object>). Nên tôi dám thêm Dog vào. Còn lấy ra thì tôi không dám hứa là Dog, chỉ biết chắc là Object thôi” |
+
+### Ví dụ thực tế cực dễ nhớ
+
+```java
+List<Dog> dogs       = new ArrayList<>();
+List<Animal> animals = new ArrayList<>();
+List<Object> objs    = new ArrayList<>();
+List<Cat> cats       = new ArrayList<>();
+```
+
+#### 1. `? extends Animal` → chỉ đọc được
+
+```java
+void print(List<? extends Animal> list) {
+    for (Animal a : list) {          // OK – lấy ra kiểu Animal
+        System.out.println(a);
+    }
+    // list.add(new Dog());          // SAI! Compiler không cho
+    // list.add(new Animal());      // SAI!
+    // list.add(null);               // OK (ngoại lệ duy nhất)
+}
+
+print(dogs);      // OK
+print(cats);      // OK
+print(animals);   // OK
+// print(objs);   // SAI – Object không phải con của Animal
+```
+
+#### 2. `? super Dog` → chỉ thêm được Dog
+
+```java
+void addMoreDogs(List<? super Dog> list) {
+    list.add(new Dog("Laika"));     // OK
+    list.add(new Puppy());         // OK (Puppy extends Dog)
+    // list.add(new Animal());     // SAI
+    // list.add(new Cat());        // SAI
+
+    Object o = list.get(0);         // chỉ dám lấy ra Object thôi
+}
+
+addMoreDogs(dogs);      // OK
+addMoreDogs(animals);   // OK
+addMoreDogs(objs);      // OK
+// addMoreDogs(cats);   // SAI – List<Cat> không chứa được Dog
+```
+
+#### 3. `?` đơn thuần → chỉ đọc, không thêm gì
+
+```java
+void count(List<?> list) {
+    System.out.println(list.size());   // OK
+    // list.add("anything");           // SAI hoàn toàn
+    list.add(null);                    // OK – ngoại lệ duy nhất
+}
+```
+
+### Quy tắc siêu ngắn để nhớ mãi mãi
+
+| Muốn làm gì?                  | Dùng cái nào?            | Lý do ngắn gọn                                  |
+|-------------------------------|--------------------------|-------------------------------------------------|
+| Chỉ đọc, lấy ra kiểu T        | `? extends T`            | Compiler biết chắc là T hoặc con của T          |
+| Chỉ thêm, ghi vào kiểu T      | `? super T`              | Compiler biết chắc List này chứa được T         |
+| Chỉ đọc chung chung, không care kiểu | `?`                | Không biết gì hết, chỉ dám đọc kiểu Object     |
+| Vừa đọc vừa ghi bình thường   | Không dùng wildcard → dùng `<T>` trực tiếp |                                                 |
+
+### Câu “thần chú” nổi tiếng nhất (PECS)
+
+**P**roducer **E**xtends  
+**C**onsumer **S**uper
+
+- Tham số là nguồn dữ liệu (chỉ đọc ra) → `? extends`
+- Tham số là nơi nhận dữ liệu (chỉ ghi vào) → `? super`
+
+Ví dụ kinh điển trong JDK:
+
+```java
+public static <T> void copy(
+    List<? super T> dest,    // nơi nhận → super
+    List<? extends T> src    // nguồn dữ liệu → extends
+) {
+    for (T t : src) {
+        dest.add(t);
+    }
+}
+```
+
+### Tóm lại chỉ cần nhớ 3 dòng này là đủ dùng cả đời
+
+1. `List<? extends Animal>` → lấy ra Animal OK, thêm vào thì chết.
+2. `List<? super Dog>`       → thêm Dog OK, lấy ra chỉ dám coi là Object.
+3. `List<?>`                 → chỉ đọc thôi, không thêm gì được.
+
+## 15. Tại sao ArrayList không thread-safe?
+
+### Tại sao ArrayList không thread-safe?  
+Giải thích siêu dễ hiểu, không lý thuyết suông
+
+**Câu trả lời ngắn nhất:**  
+Vì **ArrayList được thiết kế để nhanh và nhẹ**, nên nó **không thêm bất kỳ khóa (lock) nào** khi đọc/ghi → nhiều thread cùng chạy thì **dễ hỏng dữ liệu**.
+
+### Điều gì thực sự xảy ra khi 2 thread cùng thao tác ArrayList?
+
+Hãy nhìn vào 2 phương thức nguy hiểm nhất: `add()` và `remove()`
+
+```java
+// Bên trong ArrayList.add(E element) – rút gọn
+public boolean add(E e) {
+    modCount++;                          // 1. tăng số lần sửa đổi
+    ensureCapacityInternal(size + 1);    // 2. kiểm tra và mở rộng mảng nếu cần
+    elementData[size++] = e;             // 3. gán giá trị vào vị trí mới
+    return true;
+}
+```
+
+Giả sử 2 thread cùng gọi `list.add("X")` và `list.add("Y")` cùng lúc → có thể xảy ra thứ tự như này:
+
+| Thời điểm | Thread 1                  | Thread 2                  | Kết quả cuối cùng?                  |
+|-----------|---------------------------|---------------------------|-------------------------------------|
+| 1         | modCount++ → 100          |                           |                                     |
+| 2         |                           | modCount++ → 101          |                                     |
+| 3         | size vẫn là 5             | size vẫn là 5             |                                     |
+| 4         |                           | elementData[5] = "Y"      |                                     |
+| 5         | elementData[5] = "X"      |                           | → "Y" bị ghi đè, mất luôn!          |
+| 6         | size++ → 6                |                           |                                     |
+| 7         |                           | size++ → 6                |                                     |
+|           | → List chỉ có 6 phần tử thay vì 7, và mất 1 giá trị |
+
+Tệ hơn nữa: khi mở rộng mảng (`ensureCapacityInternal`) cũng có thể bị 2 thread cùng làm → tạo ra mảng mới 2 lần → một trong hai bị bỏ → dữ liệu cũ mất sạch!
+
+### Các lỗi thực tế bạn sẽ gặp khi dùng ArrayList trong đa luồng
+
+| Lỗi                               | Mô tả                                                                 | Có thể xảy ra khi nào?                           |
+|-----------------------------------|-----------------------------------------------------------------------|--------------------------------------------------|
+| Mất dữ liệu (lost update)         | Như ví dụ trên – một giá trị bị ghi đè                         | 2+ thread cùng add()                             |
+| ArrayIndexOutOfBoundsException    | size và mảng không đồng bộ                                            | add() + remove() đồng thời                       |
+| Infinite loop trong Iterator      | modCount bị thay đổi trong khi đang duyệt → fail-fast                 | 1 thread duyệt, 1 thread sửa                     |
+| Dữ liệu bị hỏng, sai thứ tự       | Nhiều thread cùng sửa elementData                                     | add(), remove(), set() đồng thời                 |
+
+### So sánh với các lựa chọn thread-safe
+
+| Class                              | Thread-safe? | Cách hoạt động                                   | Hiệu suất                  | Nên dùng khi nào?                              |
+|------------------------------------|--------------|--------------------------------------------------|----------------------------|------------------------------------------------|
+| **ArrayList**                      | Không        | Không lock gì cả                                 | Rất nhanh                  | Chỉ 1 thread hoặc đọc nhiều – ghi ít           |
+| **Vector**                         | Có           | Mọi method đều `synchronized`                    | Chậm (lock từng method)    | Code cũ, ít dùng hiện nay                      |
+| **Collections.synchronizedList()** | Có           | Bọc 1 mutex chung cho tất cả method             | Trung bình                 | Cần đơn giản, không yêu cầu hiệu suất cao      |
+| **CopyOnWriteArrayList**           | Có           | Ghi = tạo bản sao mới → cực an toàn khi đọc nhiều| Ghi rất chậm, đọc siêu nhanh| Đọc cực nhiều, ghi rất ít (ví dụ: danh sách config, blacklist…) |
+
+### Khi nào thì ArrayList vẫn an toàn trong đa luồng?
+
+Chỉ khi rơi vào 1 trong các trường hợp sau:
+
+1. Chỉ có **một thread** ghi, các thread khác chỉ đọc.
+2. List nằm trong một đối tượng **chỉ được dùng trong 1 thread** (ví dụ: biến local, request scope…).
+3. Bạn **tự khóa bên ngoài** khi dùng:
+
+```java
+private final List<String> list = new ArrayList<>();
+private final Object lock = new Object();
+
+public void addSafely(String s) {
+    synchronized(lock) {      // tự khóa bên ngoài
+        list.add(s);
+    }
+}
+
+public void readSafely() {
+    synchronized(lock) {
+        list.forEach(System.out::println);
+    }
+}
+```
+
+### Tóm lại 
+
+1. **ArrayList không thread-safe** vì nó không có bất kỳ `synchronized` hay lock nào bên trong.
+2. Nhiều thread cùng `add()`, `remove()` → dễ **mất dữ liệu**, **ném exception**, hoặc **Iterator fail-fast**.
+3. Muốn an toàn thì:
+   - Dùng `CopyOnWriteArrayList` nếu đọc nhiều – ghi ít
+   - Dùng `Collections.synchronizedList()` nếu đơn giản
+   - Hoặc **tự khóa bên ngoài** (khuyên dùng nhất vì kiểm soát được)
+
+
+## 16. Comparable vs Comparator?
+### Comparable vs Comparator – So sánh siêu dễ hiểu 
+
+| Tiêu chí                  | **Comparable**                                   | **Comparator**                                      |
+|---------------------------|--------------------------------------------------|-----------------------------------------------------|
+| **Gói nằm ở đâu?**        | `java.lang.Comparable`                           | `java.util.Comparator`                              |
+| **Là interface gì?**     | Có 1 method: `int compareTo(T o)`                | Có 1 method chính: `int compare(T o1, T o2)`        |
+| **Ai triển khai?**        | **Chính class đó tự triển khai**                 | **Class bên ngoài** triển khai (có thể nhiều cách)  |
+| **Sắp xếp ở đâu?**        | Tự nhiên (natural order)                         | Tùy chỉnh (custom order)                            |
+| **Dùng như thế nào?**     | `Collections.sort(list)`  <br>hoặc `list.sort(null)` | `Collections.sort(list, comparator)`  <br>hoặc `list.sort(comparator)` |
+| **Có thể có nhiều cách sắp xếp không?** | Không – chỉ 1 cách (natural)            | Có – tạo bao nhiêu Comparator cũng được             |
+| **Có thay đổi được class gốc không?** | Phải sửa class gốc → xâm lấn            | Không cần sửa class gốc → sạch sẽ                   |
+| **Ví dụ thực tế**         | `String`, `Integer`, `LocalDate`, `BigDecimal`… đã implement sẵn | Sắp xếp List<User> theo tên, tuổi, lương, ngày vào công ty… theo ý mình |
+
+### Bảng ví dụ thực tế cực dễ hình dung
+
+Giả sử có class:
+
+```java
+class Person {
+    String name;
+    int age;
+    // getter, constructor...
+}
+```
+
+| Cách dùng                  | Code mẫu                                                                                 | Kết quả sắp xếp                          |
+|----------------------------|------------------------------------------------------------------------------------------|------------------------------------------|
+| **Dùng Comparable** (natural order) | ```java:disable-run
+| **Dùng Comparator** (tùy chỉnh) | ```java<br>// Cách 1: anonymous class<br>list.sort(new Comparator<Person>() {<br>    public int compare(Person p1, Person p2) {<br>        return p1.getName().compareTo(p2.getName());<br>    }<br>});<br><br>// Cách 2: Lambda (Java 8+) – đẹp nhất<br>list.sort(Comparator.comparing(Person::getName));                          // theo tên<br>list.sort(Comparator.comparingInt(Person::getAge));                        // theo tuổi<br>list.sort(Comparator.comparing(Person::getName).thenComparing(Person::getAge)); // tên → tuổi<br>``` | Có thể sắp xếp theo bất kỳ tiêu chí nào, bất kỳ lúc nào |
+
+### Khi nào dùng cái nào? (Quy tắc vàng)
+
+| Trường hợp                                      | Dùng cái nào?      | Lý do                                                                 |
+|-------------------------------------------------|--------------------|-----------------------------------------------------------------------|
+| Class do bạn tự viết, muốn có thứ tự mặc định  | **Comparable**     | Tự nhiên, dùng `sort()` không cần truyền gì                           |
+| Class của người khác (String, Integer, LocalDate…) | **Comparable** (đã có sẵn) | Không cần làm gì, cứ sort là xong                                     |
+| Cần nhiều cách sắp xếp khác nhau                | **Comparator**    | Không muốn sửa class gốc, hoặc cần sắp xếp linh hoạt                  |
+| Sắp xếp tạm thời, chỉ 1 lần                     | **Comparator**    | Dùng lambda ngay tại chỗ, code cực ngắn và sạch                       |
+| Dùng trong Stream                               | **Comparator**    | `.sorted(Comparator.comparing(...))`                                 |
+| Sắp xếp theo nhiều tiêu chí (tên → tuổi → lương) | **Comparator**    | `thenComparing()` cực mạnh                                            |
+
+### Tóm tắt 1 bảng “cheat sheet” để dán trước mặt
+
+| Câu hỏi                          | Comparable                            | Comparator                              |
+|----------------------------------|---------------------------------------|-----------------------------------------|
+| Nằm ở package nào?               | java.lang                             | java.util                               |
+| Method chính?                    | compareTo(T o)                        | compare(T o1, T o2)                      |
+| Ai implement?                    | Chính class đó                        | Class bên ngoài hoặc lambda             |
+| Sửa class gốc không?             | Có                                    | Không                                   |
+| Có bao nhiêu cách sắp xếp?       | Chỉ 1 (natural)                       | Không giới hạn                          |
+| Dùng khi nào?                    | Thứ tự mặc định                       | Linh hoạt, nhiều cách, không muốn sửa class gốc |
+| Cú pháp ngắn gọn Java 8+         | Không cần (list.sort(null))           | `Comparator.comparing(...)`             |
+
+### Nhớ 2 câu thần chú là đủ dùng cả đời
+
+1. **Comparable** = “Tôi tự biết sắp xếp theo cách mặc định của tôi”  
+2. **Comparator** = “Người khác quyết định sắp xếp tôi theo cách nào cũng được”
+
+Dùng đúng 2 câu này → bạn sẽ không bao giờ nhầm lẫn giữa Comparable và Comparator nữa!
+```

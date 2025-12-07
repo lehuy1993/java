@@ -1105,3 +1105,100 @@ class Person {
 
 Dùng đúng 2 câu này → bạn sẽ không bao giờ nhầm lẫn giữa Comparable và Comparator nữa!
 ```
+
+## 17.OOP
+
+# OOP trong Java – Tổng hợp siêu dễ hiểu (cập nhật 2025)
+
+Dưới đây là toàn bộ kiến thức OOP (Object-Oriented Programming) trong Java được trình bày theo kiểu **phỏng vấn + thực tế dự án** – từ junior đến senior đều dùng.
+
+### 4 Trụ cột chính của OOP (bắt buộc phải nhớ)
+
+| Trụ cột                | Tên tiếng Anh             | Ý nghĩa thực tế trong Java                                                                                   | Từ khóa trong Java             | Ví dụ thực tế (Spring Boot) |
+|------------------------|---------------------------|---------------------------------------------------------------------------------------------------------------|--------------------------------|-----------------------------|
+| 1. Tính đóng gói       | Encapsulation             | Ẩn dữ liệu bên trong, chỉ cho truy cập qua getter/setter                                                     | `private`, `protected`, getter/setter, record (Java 14+) | `private BigDecimal balance;` + `getBalance()` |
+| 2. Tính kế thừa        | Inheritance               | Class con tái sử dụng code của class cha                                                                      | `extends`                      | `class SavingsAccount extends Account` |
+| 3. Tính đa hình        | Polymorphism              | Cùng một phương thức nhưng hành vi khác nhau tùy đối tượng                                                    | Overriding + Overloading       | `paymentService.pay(order)` → có thể là Momo, Visa, Banking… |
+| 4. Tính trừu tượng     | Abstraction               | Chỉ hiện những gì cần thiết, ẩn chi tiết triển khai                                                           | `abstract class`, `interface`  | `interface PaymentGateway` → Momo, VNPay implement khác nhau |
+
+### Các khái niệm quan trọng khác (thường bị hỏi phỏng vấn)
+
+| Khái niệm                     | Giải thích ngắn + ví dụ thực tế                                                                                     | Từ khóa / ghi chú |
+|-------------------------------|----------------------------------------------------------------------------------------------------------------------|-------------------|
+| Class vs Object               | Class = bản thiết kế, Object = cái được tạo ra từ bản thiết kế                                                      | `Account acc = new Account();` |
+| Constructor                   | Hàm chạy khi tạo object                                                                                             | `public Account(...) {}` |
+| `this`                        | Trỏ đến chính instance hiện tại                                                                                     | `this.balance = balance;` |
+| `static`                      | Thuộc về class, không cần tạo object                                                                                | `static int count;` |
+| `final`                       | - Với biến: không thay đổi giá trị<br>- Với method: không override<br>- Với class: không được kế thừa            | `final double PI = 3.14;` |
+| `super`                       | Gọi constructor/method của class cha                                                                               | `super(name);` |
+| Interface                     | Hợp đồng 100% abstract (trước Java 8), từ Java 8 có `default`, `static` method                                      | `interface Payable` |
+| Abstract class                | Có thể có method abstract + method có thân, không tạo được object trực tiếp                                         | `abstract class Animal` |
+| Overloading                   | Cùng tên method, khác tham số (compile-time polymorphism)                                                          | `withdraw(amount)` và `withdraw(amount, fee)` |
+| Overriding                    | Class con ghi đè method của class cha (runtime polymorphism)                                                        | `@Override public void pay()` |
+| `@Override`                   | Annotation bắt buộc khi override → giúp phát hiện lỗi sớm                                                           | Luôn luôn dùng! |
+| `instanceof`                  | Kiểm tra một object thuộc class/interface nào                                                                      | `if (acc instanceof SavingsAccount)` |
+| Upcasting / Downcasting       | Up: an toàn, Down: cần ép kiểu và kiểm tra                                                                         | `(SavingsAccount) account` |
+
+### Bảng ví dụ thực tế trong dự án ngân hàng (rất hay gặp)
+
+```java
+// 1. Encapsulation
+@Entity
+public class Account {
+    @Id private Long id;
+    private String accountNumber;
+    private BigDecimal balance;           // private → đóng gói
+
+    public BigDecimal getBalance() {      // chỉ đọc được
+        return balance;
+    }
+    // không có setBalance() → bất biến từ bên ngoài
+}
+
+// 2. Inheritance + Polymorphism
+abstract class Account {                 // Abstraction
+    abstract void applyInterest();       // mỗi loại tài khoản tính lãi khác nhau
+}
+
+class SavingsAccount extends Account {   // Inheritance
+    @Override
+    void applyInterest() {               // Polymorphism
+        balance = balance.multiply(BigDecimal.valueOf(1.05));
+    }
+}
+
+class FixedDepositAccount extends Account {
+    @Override
+    void applyInterest() {
+        balance = balance.multiply(BigDecimal.valueOf(1.07));
+    }
+}
+
+// 3. Interface + Multiple Inheritance
+interface Transferable { void transfer(Account to, BigDecimal amount); }
+interface Withdrawable { void withdraw(BigDecimal amount); }
+
+class CurrentAccount extends Account 
+    implements Transferable, Withdrawable { ... }   // Java cho phép implement nhiều interface
+```
+
+### Những quy tắc vàng OOP trong dự án thật (2025)
+
+| Quy tắc                          | Được chấp nhận ở mọi công ty lớn |
+|----------------------------------|----------------------------------|
+| Luôn dùng `private` cho field    | Không bao giờ `public` field     |
+| Luôn dùng `@Override`            | Tránh lỗi sai tên method         |
+| Ưu tiên **composition** hơn inheritance (từ Java 8+) | Dùng `has-a` thay vì `is-a` khi có thể |
+| Ưu tiên **interface** hơn abstract class | Interface linh hoạt hơn, hỗ trợ default method |
+| Không để class có quá 10–15 field/method | Nếu quá → tách ra (Single Responsibility) |
+| Dùng `record` (Java 16+) cho DTO | Immutable, ngắn gọn |
+| Dùng Lombok `@Getter @Builder @AllArgsConstructor` | Giảm boilerplate |
+
+### Tóm lại 1 câu dễ nhớ nhất
+
+> “OOP trong Java = 4 trụ cột:  
+> Đóng gói (private + getter),  
+> Kế thừa (extends),  
+> Đa hình (@Override),  
+> Trừu tượng (interface/abstract).”  
+

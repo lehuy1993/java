@@ -258,3 +258,330 @@ Từ Spring Boot 3 + Java 21 hiện nay, bắt buộc dùng constructor injectio
 > **“@Autowired trên field = Reflection + ẩn dependency = bad smell nặng  
 > @Autowired (hoặc bỏ) trên constructor = truyền trực tiếp = chuẩn senior!”**
 
+## 5.Constructor injection vs Field injection.
+
+| Tiêu chí                          | **Constructor Injection** (BẮT BUỘC 2025)                                                                 | **Field Injection** (@Autowired trên field – CẤM DÙNG MỚI)                                      |
+|-----------------------------------|------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
+| Là gì? (1 câu dễ nhớ)             | “Spring truyền dependency qua constructor – rõ ràng từ đầu”                                               | “Spring dùng Reflection nhét dependency vào field sau khi tạo object”                           |
+| Dùng khi nào? (thực tế 2025)      | 99% bean trong mọi dự án Spring Boot (Service, Repository, Controller, Configuration…)                   | Chỉ còn thấy trong code cũ/legacy – code mới bị reject PR ngay                                  |
+| Vai trò chính                     | Đảm bảo dependency **bắt buộc**, immutable, dễ test, fail-fast                                            | Cách viết ngắn nhưng ẩn dependency                                                              |
+| Code ví dụ chuẩn                  | ```java
+| Cách Spring inject                | Truyền trực tiếp vào tham số constructor                                                                   | Dùng **Reflection** (setAccessible(true)) để gán vào private field                              |
+| Immutable?                        | Có (dùng `final`)                                                                                          | Không                                                                                           |
+| Dễ test unit?                     | Siêu dễ: `new PaymentService(mockGateway, mockNoti)`                                                       | Không: phải dùng Spring context hoặc Reflection                                                 |
+| Null safety                       | 100% an toàn – thiếu bean → lỗi ngay khi khởi động                                                         | Có thể null → NPE runtime                                                                       |
+| Rõ ràng dependency?               | Rất rõ – nhìn constructor là biết cần gì                                                                   | Ẩn – phải đọc hết class mới biết dùng gì                                                        |
+| Performance                       | Nhanh hơn (không Reflection)                                                                               | Chậm hơn tí (Reflection)                                                                        |
+| Spring Boot 3 log                 | Không warning                                                                                              | **WARNING đỏ**: "Field injection is not recommended"                                            |
+| Spring Team khuyến cáo            | **Khuyến khích mạnh** từ Spring 4.3+                                                                       | **Deprecated** và không khuyến khích từ Spring 5                                                |
+| Tech lead reaction 2025           | “Chuẩn senior! Merge ngay”                                                                                 | “Refactor immediately – field injection is not allowed”                                         |
+| Đánh giá tổng 2025                | **10/10 – BẮT BUỘC**                                                                                       | **0/10 – CẤM DÙNG TRONG CODE MỚI**                                                              |
+
+### Ví dụ thực tế 2025 (ngân hàng/Shopee)
+
+```java
+// CHUẨN – Constructor Injection (dùng Lombok)
+@Service
+@RequiredArgsConstructor
+public class TransferService {
+
+    private final AccountRepository accountRepo;           // bắt buộc
+    private final BankGateway bankGateway;                 // bắt buộc
+    private final NotificationService notificationService; // bắt buộc
+
+    // Spring gọi: new TransferService(accountRepo, bankGateway, notificationService)
+}
+
+// CẤM – Field Injection
+@Service
+public class TransferService {
+
+    @Autowired // ← Tech lead sẽ nổi giận
+    private AccountRepository accountRepo;
+
+    @Autowired // ← Lại nữa
+    private BankGateway bankGateway;
+}
+```
+
+
+“Constructor injection là cách Spring truyền dependency qua constructor – đây là cách **duy nhất được chấp nhận** hiện nay vì rõ ràng, immutable, dễ test, fail-fast và không dùng Reflection.  
+Field injection dùng Reflection để gán vào field – ngắn nhưng ẩn dependency, khó test, có thể null và đã bị Spring Team đánh dấu không khuyến khích từ lâu.  
+Từ Spring Boot 3 + Java 21, **ai còn dùng field injection là bad smell nặng, phải refactor ngay lập tức**.”
+
+**Câu thần chú để đời 2025:**
+
+> **“Constructor injection = rõ ràng + an toàn + chuẩn senior**  
+> **Field injection = ẩn + nguy hiểm + bị cấm”**
+
+## 6.ApplicationContext là gì?
+
+| Khái niệm                  | Là gì? (1 câu dễ nhớ)                                           | Dùng khi nào? / Tình huống thực tế 100% (2025)                                                                                   | Vai trò chính                                               | So sánh / Lưu ý quan trọng / Best practice 2025                                                                                         |
+|----------------------------|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| **ApplicationContext**     | “Kho chứa + quản lý tất cả các bean trong ứng dụng Spring”     | • Mọi dự án Spring Boot đều dùng (tự động tạo khi chạy)<br>• Cần lấy bean thủ công (`context.getBean(...)`)<br>• Test integration (`@SpringBootTest`)<br>• Plugin/hot-deploy<br>• Custom startup logic | Là **Spring Container** – trái tim của IoC/DI               | Là **sub-interface** của BeanFactory<br>Có thêm tính năng: i18n, event publishing, resource loading, lifecycle management             |
+
+### ApplicationContext vs BeanFactory 
+
+| Tiêu chí                       | **BeanFactory**                                      | **ApplicationContext** (chuẩn 2025)                                                                 |
+|--------------------------------|------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| Là gì?                         | Interface cơ bản nhất – chỉ tạo và quản lý bean      | Interface nâng cao – kế thừa BeanFactory + nhiều tính năng hơn                                      |
+| Tính năng                      | Lazy loading (bean chỉ tạo khi getBean)              | Eager loading (tạo hầu hết singleton bean ngay khi khởi động)                                       |
+| Thêm gì?                       | Không có                                             | • Internationalization (MessageSource)<br>• Event publishing (@EventListener)<br>• Resource loading (classpath:, file:)<br>• Environment abstraction (profiles, properties)<br>• Lifecycle callbacks |
+| Dùng trong thực tế 2025        | Hiếm (chỉ trong embedded hoặc resource-constrained)  | **99.9%** – Spring Boot tự tạo `AnnotationConfigApplicationContext`                                |
+| Khi nào chọn BeanFactory       | Ứng dụng cực nhẹ, cần lazy loading toàn bộ           | Không bao giờ trong Spring Boot                                                                     |
+
+### Các loại ApplicationContext phổ biến nhất 2025
+
+| Loại                                 | Cách tạo / Khi nào xuất hiện                                    | Đặc điểm chính                              |
+|--------------------------------------|-----------------------------------------------------------------|---------------------------------------------|
+| **AnnotationConfigApplicationContext** | Spring Boot tự tạo khi chạy `@SpringBootApplication`            | Dùng annotation (@Component, @Bean…) – phổ biến nhất |
+| **ClassPathXmlApplicationContext**   | Dự án cũ dùng XML config (gần tuyệt chủng)                      | Đọc file XML beans.xml                      |
+| **WebApplicationContext**            | Trong web app (Servlet) – Spring MVC                            | Có thêm servlet-related bean                |
+| **ReactiveWebApplicationContext**    | Spring WebFlux                                                          | Cho reactive (Mono/Flux)                    |
+
+### Ví dụ thực tế 2025 (Spring Boot 3 + Java 21)
+
+```java
+@SpringBootApplication   // ← Tự động tạo ApplicationContext
+public class MyApp {
+    public static void main(String[] args) {
+        // SpringApplication.run() trả về ApplicationContext
+        ApplicationContext context = SpringApplication.run(MyApp.class, args);
+
+        // Lấy bean thủ công (hiếm dùng, chỉ khi cần)
+        UserService userService = context.getBean(UserService.class);
+        userService.doSomething();
+    }
+}
+
+// Trong test integration
+@SpringBootTest
+class MyIntegrationTest {
+    @Autowired
+    ApplicationContext context;   // ← inject trực tiếp
+
+    @Test
+    void testBeanExists() {
+        assertNotNull(context.getBean(UserService.class));
+    }
+}
+```
+
+
+“ApplicationContext là Spring Container – kho chứa và quản lý toàn bộ bean trong ứng dụng.  
+Nó kế thừa BeanFactory nhưng thêm nhiều tính năng: event publishing, internationalization, resource loading, environment profiles…  
+Trong Spring Boot hiện nay, nó được tạo tự động khi chạy ứng dụng và hầu như tất cả bean singleton đều được tạo ngay lúc khởi động (eager loading).  
+99% chúng ta không cần tương tác trực tiếp với nó – chỉ dùng khi viết test integration hoặc lấy bean thủ công.”
+
+**Câu thần chú dễ nhớ:**
+
+> **“ApplicationContext = Kho bean + Quản lý vòng đời + IoC Container + Event bus + i18n + profiles…  
+> = Trái tim của mọi ứng dụng Spring!”**
+
+## 7.Bean lifecycle (init, destroy).
+
+| Khái niệm                  | Là gì? (1 câu dễ nhớ)                                           | Dùng khi nào? / Tình huống thực tế 100% (2025)                                                                                   | Vai trò chính                                               | So sánh / Lưu ý quan trọng / Best practice 2025                                                                                         |
+|----------------------------|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| **Bean Lifecycle**         | “Vòng đời của một bean từ lúc sinh ra đến lúc chết trong Spring Container” | • Mọi bean trong Spring Boot (singleton, prototype, request…)<br>• Cần khởi tạo tài nguyên (DB connection, cache, thread pool)<br>• Cần dọn dẹp khi tắt app (close connection, clear cache) | Spring quản lý toàn bộ quá trình tạo → sử dụng → hủy bean   | Có **11 bước chính** (singleton) – prototype thì ngắn hơn (không có destroy)                                                    |
+
+### Vòng đời Bean chi tiết (singleton – phổ biến nhất 2025)
+
+| Bước | Tên bước / Annotation / Interface                          | Spring làm gì?                                                                 | Ví dụ thực tế 2025 (ngân hàng/Shopee)                                                                 |
+|------|------------------------------------------------------------|--------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| 1    | **Instantiate**                                            | Spring gọi constructor (constructor injection)                                 | `new TransferService(accountRepo, gateway)`                                                   |
+| 2    | **Populate properties**                                    | Inject các dependency còn lại (@Value, setter injection nếu có)                | Gán `@Value("${app.timeout}")`                                                                 |
+| 3    | **BeanNameAware.setBeanName()**                            | Nếu bean implement BeanNameAware → set tên bean                                | Hiếm dùng                                                                                     |
+| 4    | **BeanFactoryAware.setBeanFactory()**                      | Set BeanFactory                                                                | Hiếm dùng                                                                                     |
+| 5    | **ApplicationContextAware.setApplicationContext()**        | Set ApplicationContext                                                         | Thường dùng để lấy bean thủ công (không khuyến khích)                                          |
+| 6    | **@PostConstruct** hoặc **InitializingBean.afterPropertiesSet()** | Gọi method init sau khi inject xong                                            | **Dùng nhiều nhất**: khởi tạo cache, load config, warm-up connection                          |
+| 7    | **Custom init-method** (xml cũ hoặc @Bean(initMethod = ""))| Gọi method init được chỉ định                                                  | Ít dùng                                                                                       |
+| 8    | **Bean sẵn sàng sử dụng**                                  | Bean được đưa vào container → có thể inject cho bean khác                      | Bình thường dùng service                                                                      |
+| 9    | **@PreDestroy** hoặc **DisposableBean.destroy()**          | Khi shutdown app → gọi method destroy trước khi hủy bean                        | **Dùng nhiều nhất**: close DB connection, clear cache, shutdown thread pool                   |
+| 10   | **Custom destroy-method** (@Bean(destroyMethod = ""))      | Gọi method destroy được chỉ định                                               | Ít dùng                                                                                       |
+| 11   | **Destroy**                                                | Hủy bean hoàn toàn                                                              | Spring dọn rác                                                                                |
+
+### Ví dụ thực tế 2025 
+
+```java
+@Service
+@RequiredArgsConstructor
+public class PaymentGatewayService {
+
+    private final AppConfig appConfig;
+    private CloseableHttpClient httpClient;   // cần init + destroy
+
+    @PostConstruct                    // ← Bước 6 – init sau khi inject
+    private void init() {
+        httpClient = HttpClients.custom()
+            .setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()
+                .setMaxConnTotal(100)
+                .build())
+            .build();
+        log.info("HTTP Client initialized with pool 100");
+    }
+
+    @PreDestroy                       // ← Bước 9 – destroy khi tắt app
+    private void destroy() {
+        if (httpClient != null) {
+            try {
+                httpClient.close();       // đóng connection pool
+                log.info("HTTP Client closed gracefully");
+            } catch (IOException e) {
+                log.error("Error closing HTTP Client", e);
+            }
+        }
+    }
+}
+```
+
+### So sánh các cách init/destroy phổ biến 2025
+
+| Cách                              | Ưu điểm                                                                 | Nhược điểm                                      | Đánh giá 2025 |
+|-----------------------------------|-------------------------------------------------------------------------|-------------------------------------------------|---------------|
+| **@PostConstruct / @PreDestroy**  | Chuẩn nhất, dễ đọc, Spring Boot khuyến khích mạnh                       | Không có                                            | 10/10 – BẮT BUỘC dùng |
+| **InitializingBean / DisposableBean** | Cũ, vẫn chạy                                                             | Làm bean phụ thuộc Spring interface → khó test   | 0/10 – CẤM dùng |
+| **@Bean(initMethod/destroyMethod)** | Linh hoạt cho bean bên thứ 3                                            | Dài dòng                                        | 5/10 – dùng khi cần |
+
+
+“Bean lifecycle trong Spring có 11 bước chính với singleton: từ instantiate → inject dependency → @PostConstruct → sẵn sàng sử dụng → @PreDestroy khi shutdown → destroy.  
+Hiện nay 2025, **chỉ dùng @PostConstruct và @PreDestroy** để init/destroy – dùng để khởi tạo connection pool, cache, hoặc dọn dẹp tài nguyên khi tắt app.  
+InitializingBean và DisposableBean đã lỗi thời và không nên dùng vì làm bean phụ thuộc Spring.”
+
+**Câu thần chú dễ nhớ:**
+
+> **“Sinh bean: constructor → inject → @PostConstruct**  
+> **Chết bean: @PreDestroy → destroy”**
+
+## 8.@Configuration và @Bean khác gì nhau?
+
+| Annotation       | Là gì? (1 câu dễ nhớ)                                           | Dùng khi nào? / Tình huống thực tế 100% (2025)                                                                                   | Vai trò chính                                               | So sánh / Lưu ý quan trọng / Best practice 2025                                                                                         |
+|------------------|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| **@Configuration** | “Đánh dấu class này chứa các @Bean method – Spring sẽ quản lý bean từ đây” | • Cấu hình bean phức tạp hoặc bean của bên thứ 3 (RestTemplate, DataSource, ObjectMapper, PasswordEncoder, KafkaTemplate…)<br>• Cấu hình conditional (@Profile, @Conditional)<br>• Cấu hình nhiều bean cùng loại | Class chứa **factory method** tạo bean                      | • Là **@Component** chuyên biệt<br>• Spring dùng **CGLIB proxy** class này để hỗ trợ **@Bean method call nhau** (không tạo bean mới mỗi lần) |
+| **@Bean**        | “Method này trả về một object – Spring sẽ biến object đó thành bean” | • Trong @Configuration class<br>• Tạo bean thủ công (cấu hình phức tạp, cần logic khởi tạo)                                   | **Factory method** tạo và trả về bean                       | • Chỉ có tác dụng đầy đủ khi nằm trong @Configuration<br>• Nếu để trong @Component thông thường → mỗi lần gọi method → object mới (không phải singleton) |
+
+### So sánh siêu dễ nhớ 
+
+| Tiêu chí                       | @Configuration                                   | @Bean                                             |
+|--------------------------------|--------------------------------------------------|---------------------------------------------------|
+| Là annotation đánh dấu ở đâu?  | Trên **class**                                   | Trên **method**                                   |
+| Mục đích                       | Nói với Spring: “Class này chứa các factory method tạo bean” | Nói với Spring: “Object mà method này trả về là một bean” |
+| Có phải là bean không?         | Có (vì kế thừa @Component)                       | Không – chỉ method trả về bean                    |
+| Proxy (CGLIB)                  | Có – để hỗ trợ @Bean method call nhau            | Không                                             |
+| Method call nhau trong class   | Trả về **cùng 1 bean singleton**                 | Nếu không có @Configuration → **tạo mới mỗi lần** |
+| Dùng trong thực tế 2025        | Luôn dùng khi cần nhiều @Bean                    | Luôn dùng trong @Configuration                    |
+
+### Ví dụ thực tế 2025 – minh hoạ sự khác biệt quan trọng nhất
+
+```java
+// CÓ @Configuration → CHUẨN (được proxy)
+@Configuration
+@RequiredArgsConstructor
+public class AppConfig {
+
+    private final AppProperties props;   // từ @ConfigurationProperties
+
+    @Bean
+    public RestTemplate restTemplate() {
+        return new RestTemplate();
+    }
+
+    @Bean
+    public PaymentGateway paymentGateway() {
+        return new PaymentGateway(restTemplate(), props.getGatewayUrl()); 
+        // ← gọi restTemplate() → Spring trả về CÙNG 1 bean singleton
+    }
+}
+
+// KHÔNG có @Configuration → SAI (không được proxy)
+@Component   // ← chỉ là @Component thường
+public class BadConfig {
+
+    @Bean
+    public RestTemplate restTemplate() { return new RestTemplate(); }
+
+    @Bean
+    public PaymentGateway paymentGateway() {
+        return new PaymentGateway(restTemplate(), "url");
+        // ← gọi restTemplate() → tạo object MỚI mỗi lần → không phải singleton → lãng phí + bug
+    }
+}
+```
+
+
+“@Configuration đánh dấu class chứa các @Bean method và được Spring proxy bằng CGLIB để khi các @Bean method gọi lẫn nhau thì vẫn trả về cùng một singleton bean.  
+@Bean đánh dấu method trả về một object mà Spring sẽ quản lý làm bean.  
+Quan trọng nhất: **@Bean phải nằm trong @Configuration**, nếu để trong @Component thông thường thì mỗi lần gọi method sẽ tạo object mới – vi phạm singleton và gây lãng phí tài nguyên.”
+
+**Câu thần chú dễ nhớ:**
+
+> **“@Configuration = nhà máy có proxy**  
+> **@Bean = công nhân sản xuất bean**  
+> **Không có nhà máy proxy → công nhân làm việc riêng lẻ, mỗi lần gọi là sản xuất mới!”**
+
+
+## 9. AOP là gì? JoinPoint, Advice, PointCut?
+
+| Khái niệm       | Là gì? (1 câu dễ nhớ)                                           | Dùng khi nào? / Tình huống thực tế 100% (2025)                                                                                   | Vai trò chính                                               | So sánh / Lưu ý quan trọng / Best practice 2025                                                                                         |
+|-----------------|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| **AOP (Aspect-Oriented Programming)** | “Lập trình theo khía cạnh – tách riêng các concern ngang (cross-cutting) như logging, security, transaction ra khỏi business logic” | • Logging mọi method call<br>• @Transactional<br>• Security (@PreAuthorize, @Secured)<br>• Auditing, caching, retry, metrics<br>• Exception handling tập trung | Tách biệt code **ngang** (không thuộc business) để code chính sạch hơn | Không thay thế OOP mà **bổ sung** cho OOP<br>Spring AOP dùng **proxy** (CGLIB/JDK dynamic) → chỉ hoạt động trên bean Spring            |
+| **JoinPoint**   | “Điểm có thể chèn code AOP – thường là một method execution”    | Mọi nơi bạn muốn “chen ngang” (method call, field get/set, constructor…) – nhưng Spring AOP chủ yếu dùng method execution         | Là **vị trí cụ thể** mà Advice có thể được áp dụng          | Spring AOP chỉ hỗ trợ **method execution** JoinPoint<br>AspectJ hỗ trợ nhiều hơn (field, constructor…)                                |
+| **Pointcut**    | “Biểu thức chọn ra những JoinPoint nào sẽ được áp dụng Advice” | • `@Pointcut("execution(* com.example.service.*.*(..))")`<br>• `@Pointcut("@annotation(Transactional)")`                          | Là **bộ lọc** chọn JoinPoint                               | Dùng biểu thức AspectJ: execution, @annotation, within, args, this, target…<br>Đặt trong @Pointcut để tái sử dụng                   |
+| **Advice**      | “Code sẽ được chèn vào JoinPoint – hành động thực thi”          | • @Before, @After, @AfterReturning, @AfterThrowing, @Around<br>• Logging, security check, transaction commit/rollback             | Là **hành động** (code) được thực thi tại Pointcut          | 5 loại chính: Before, After, AfterReturning, AfterThrowing, Around (@Around mạnh nhất, dùng nhiều nhất)                             |
+
+### 5 loại Advice phổ biến nhất 2025
+
+| Loại Advice            | Khi nào chạy?                                           | Dùng khi nào (thực tế)                                                                 | Ví dụ thực tế 2025                           |
+|------------------------|---------------------------------------------------------|----------------------------------------------------------------------------------------|---------------------------------------------|
+| **@Before**            | Trước khi method chạy                                   | Kiểm tra security, logging input                                                       | `@PreAuthorize`, log request                |
+| **@After**             | Sau khi method chạy (dù thành công hay exception)       | Cleanup tài nguyên                                                                     | Ít dùng                                     |
+| **@AfterReturning**    | Sau khi method chạy thành công                          | Log kết quả, audit thành công                                                          | Audit log                                   |
+| **@AfterThrowing**     | Khi method throw exception                              | Xử lý exception tập trung, convert exception                                           | Global exception handling                   |
+| **@Around**            | Bao quanh method (trước + sau + control flow)           | **Dùng nhiều nhất**: transaction, caching, retry, metrics, logging thời gian chạy    | `@Transactional`, Caffeine cache, Resilience4j retry |
+
+### Ví dụ thực tế AOP 2025 (ngân hàng/Shopee)
+
+```java
+@Aspect
+@Component
+@RequiredArgsConstructor
+public class LoggingAspect {
+
+    private final ObjectMapper mapper;   // log JSON đẹp
+
+    @Around("@annotation(Loggable)")   // Pointcut: method có @Loggable
+    public Object logAround(ProceedingJoinPoint joinPoint) throws Throwable {   // Advice @Around
+        String methodName = joinPoint.getSignature().toShortString();
+        Object[] args = joinPoint.getArgs();
+
+        log.info(">>> START {} - args: {}", methodName, mapper.writeValueAsString(args));
+
+        long start = System.nanoTime();
+        try {
+            Object result = joinPoint.proceed();   // thực thi method thật (JoinPoint)
+            long time = System.nanoTime() - start;
+            log.info("<<< END {} - time: {}ms - result: {}", methodName, time/1_000_000, mapper.writeValueAsString(result));
+            return result;
+        } catch (Throwable ex) {
+            log.error("!!! ERROR {} - exception: {}", methodName, ex.getMessage());
+            throw ex;
+        }
+    }
+}
+
+// Dùng trên method cần log
+@Loggable
+public void transfer(...) { ... }
+```
+
+
+“AOP là lập trình theo khía cạnh – tách các concern ngang như logging, transaction, security ra khỏi business logic.  
+JoinPoint là vị trí có thể chèn code (thường là method execution).  
+Pointcut là biểu thức chọn ra những JoinPoint nào sẽ áp dụng.  
+Advice là code thực thi tại Pointcut – có 5 loại, phổ biến nhất là @Around dùng cho transaction, caching, logging thời gian.  
+Spring AOP dùng proxy nên chỉ hoạt động trên bean và method public.”
+
+**Câu thần chú dễ nhớ:**
+
+> **“AOP = Pointcut chọn JoinPoint + Advice chèn code”**  
+> **“@Around = vua của Advice – bao quanh method, control hết”**
+

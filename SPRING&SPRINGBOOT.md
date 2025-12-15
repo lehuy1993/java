@@ -126,3 +126,135 @@ Từ Spring Boot 2.6+ đến nay, mọi bean đều phải dùng **constructor i
 
 > **“Thấy class nào có @Component / @Service / @Repository / @Controller / @Bean → đó chính là Bean của Spring!”**
 
+## 3. @Component, @Service, @Repository khác gì nhau?
+
+| Annotation       | Là gì? (1 câu dễ nhớ)                                           | Dùng khi nào? / Tình huống thực tế 100% (2025)                                                                                   | Vai trò chính                                               | So sánh / Lưu ý quan trọng / Best practice 2025                                                                                         |
+|------------------|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| **@Component**   | “Thằng cha chung – đánh dấu class này là bean do Spring quản lý” | • Class hỗ trợ chung (util, helper, converter, formatter)<br>• Custom bean không thuộc layer nào rõ ràng<br>• Base cho các annotation khác | Bean **generic** – tầng thấp nhất                           | Là **annotation mẹ** của @Service, @Repository, @Controller<br>Ít dùng trực tiếp vì thiếu semantic                               |
+| **@Service**     | “Bean thuộc tầng business logic / service layer”                | • TransferService, PaymentService, UserService, OrderService…<br>• Chứa logic nghiệp vụ, gọi repository, gọi external API          | Bean **business layer**                                     | Dùng **99%** cho service – semantic rõ ràng<br>Spring không xử lý đặc biệt (giống @Component) nhưng dễ đọc code                   |
+| **@Repository**  | “Bean truy cập dữ liệu – thường là DAO/Repository”              | • JpaRepository interface, custom RepositoryImpl<br>• Class gọi JDBC, MyBatis, MongoTemplate…                                  | Bean **data access layer** + **tự động translate exception** | **Điểm khác biệt duy nhất**: Spring tự translate PersistenceException (SQLException → DataAccessException)<br>Phải dùng cho tầng data |
+
+### Bảng so sánh siêu dễ nhớ 
+
+| Tiêu chí                  | @Component                               | @Service                                  | @Repository                               |
+|---------------------------|------------------------------------------|-------------------------------------------|-------------------------------------------|
+| Layer                     | Generic / Util                           | Business logic                            | Data access                               |
+| Semantic (ý nghĩa)        | Không rõ                                 | Rõ – service layer                        | Rõ – data layer                           |
+| Xử lý exception đặc biệt?| Không                                    | Không                                     | Có (translate JDBC/SQL exception)         |
+| Dùng trực tiếp bao nhiêu?| Ít (chỉ cho util)                        | Nhiều nhất (99% service)                  | Dùng cho Repository hoặc DAO custom       |
+| Kế thừa từ                | Chính nó                                 | @Component                                | @Component                                |
+| Ví dụ thực tế 2025        | `PasswordUtil`, `DateConverter`          | `TransferService`, `PaymentService`       | `AccountRepository`, `CustomJdbcDao`      |
+| Tech lead reaction        | “Ừ, được thôi”                           | “Chuẩn!”                                  | “Chuẩn + có exception translation”        |
+
+### Ví dụ code thực tế 2025 (ngân hàng/Shopee)
+
+```java
+@Component                  // util chung
+public class BankCodeConverter { … }
+
+@Service                    // business logic – dùng nhiều nhất
+@RequiredArgsConstructor
+public class TransferService {
+    private final AccountRepository accountRepo;
+    // logic chuyển tiền
+}
+
+@Repository                 // data access – có exception translation
+public interface AccountRepository extends JpaRepository<Account, Long> { }
+
+@Repository                 // custom repository impl
+public class CustomReportDao {
+    private final JdbcTemplate jdbc;
+    // query phức tạp
+}
+```
+
+
+“@Component là annotation chung để đánh dấu bean.  
+@Service là @Component chuyên cho business layer – dùng nhiều nhất.  
+@Repository cũng là @Component nhưng chuyên cho data access và có thêm tính năng tự translate exception từ JDBC/SQL sang Spring DataAccessException.  
+Về kỹ thuật thì cả 3 giống nhau, chỉ khác semantic và @Repository có xử lý exception đặc biệt.”
+
+**Câu thần chú dễ nhớ:**
+
+> **“@Component = cha chung  
+> @Service = con trai làm business  
+> @Repository = con trai làm data + biết dịch lỗi SQL”**
+
+## 4. @Autowired hoạt động như thế nào?
+
+### `@Autowired` hoạt động như thế nào? – Giải thích chi tiết từ cơ chế bên trong Spring (2025)
+
+**@Autowired** là annotation để Spring **tự động tìm và inject một bean phù hợp vào vị trí bạn đánh dấu**.
+
+Nó có thể đặt trên:
+- Field (cấm dùng mới)
+- Constructor (khuyến khích gián tiếp qua Lombok)
+- Setter/method parameter
+
+### Cơ chế hoạt động bên trong Spring (từng bước)
+
+| Bước | Spring làm gì?                                                                 | Chi tiết kỹ thuật (Reflection + Proxy)                                                                 |
+|------|--------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| 1    | **Application Context khởi động** → scan tất cả class có `@Component`, `@Service`, `@Repository`, `@Configuration`… → tạo bean | Dùng `AnnotationConfigApplicationContext` hoặc `SpringBootApplication` scan package                  |
+| 2    | **Tạo bean** → gọi constructor (constructor injection) hoặc tạo object trước | Nếu dùng field injection → tạo object trước, để các field còn null                                   |
+| 3    | **Dependency Resolution** → Spring nhìn thấy `@Autowired` → tìm bean phù hợp trong container | • Theo **type** trước (UserService)<br>• Nếu có nhiều → dùng **name** hoặc `@Qualifier`<br>• Nếu không tìm thấy → throw `NoSuchBeanDefinitionException` (hoặc optional với `@Autowired(required = false)`) |
+| 4    | **Injection** → Spring nhét bean vào vị trí `@Autowired`                        | • Với **constructor**: truyền trực tiếp vào tham số constructor<br>• Với **field**: dùng **Reflection** (setAccessible(true)) để phá private và gán giá trị<br>• Với setter: gọi method setter |
+| 5    | **Hoàn tất** → bean sẵn sàng sử dụng                                           | Sau injection → gọi `@PostConstruct` nếu có                                                             |
+
+### Ví dụ minh hoạ cơ chế (field vs constructor)
+
+```java
+// Field injection (CẤM – nhưng để minh hoạ cơ chế)
+@Service
+public class PaymentService {
+
+    @Autowired                  // ← Spring dùng Reflection gán sau khi tạo object
+    private BankGateway gateway;
+
+    // Spring làm:
+    // 1. new PaymentService()
+    // 2. reflection: field.set(paymentService, bankGatewayBean)
+}
+
+// Constructor injection (CHUẨN)
+@Service
+@RequiredArgsConstructor
+public class PaymentService {
+
+    private final BankGateway gateway;   // ← Spring truyền trực tiếp vào constructor
+
+    // Spring làm:
+    // new PaymentService(bankGatewayBean)  // inject ngay từ đầu
+}
+```
+
+### Các kiểu matching khi @Autowired
+
+| Trường hợp                           | Spring làm gì?                                                                 | Ví dụ thực tế |
+|--------------------------------------|--------------------------------------------------------------------------------|---------------|
+| Chỉ có 1 bean đúng type              | Inject ngay                                                                    | OK            |
+| Có nhiều bean cùng type              | • Ưu tiên bean có **@Primary**<br>• Hoặc bean có tên khớp với tên field/parameter<br>• Nếu không → lỗi | Dùng `@Primary` hoặc `@Qualifier("vcbGateway")` |
+| Không tìm thấy bean                  | Throw `NoUniqueBeanDefinitionException` hoặc `NoSuchBeanDefinitionException`   | Thiếu @Bean hoặc @Service |
+| Optional                             | `@Autowired(required = false)` → nếu không có → null                            | Hiếm dùng     |
+
+### Lưu ý quan trọng 2025
+
+| Lưu ý                                | Lý do                                                                                 |
+|--------------------------------------|---------------------------------------------------------------------------------------|
+| **Field injection dùng Reflection**  | Phá private → chậm hơn, ẩn dependency, khó test → bị cấm                              |
+| **Constructor injection không dùng Reflection** | Truyền trực tiếp → nhanh, rõ ràng, immutable → bắt buộc                               |
+| Spring Boot 3+ in **WARNING** nếu dùng field injection | Log đỏ: "Field injection is not recommended"                                          |
+| `@Autowired` trên constructor là thừa (từ Spring 4.3+) | Spring tự inject nếu chỉ có 1 constructor → có thể bỏ `@Autowired`                    |
+
+
+“`@Autowired` yêu cầu Spring tự động tìm bean phù hợp theo type (và name nếu cần) rồi inject vào.  
+Với constructor injection – Spring truyền trực tiếp vào tham số constructor.  
+Với field injection – Spring dùng Reflection để gán sau khi tạo object (nhưng cách này đã bị deprecated và cấm dùng).  
+Từ Spring Boot 3 + Java 21 hiện nay, bắt buộc dùng constructor injection để code sạch, dễ test và không warning.”
+
+**Câu thần chú:**
+
+> **“@Autowired trên field = Reflection + ẩn dependency = bad smell nặng  
+> @Autowired (hoặc bỏ) trên constructor = truyền trực tiếp = chuẩn senior!”**
+

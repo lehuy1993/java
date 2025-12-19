@@ -131,6 +131,7 @@ Tổng số rút gọn còn **~80 câu**, chia theo nhóm, đủ dùng khi phỏ
 89. Các status code phổ biến.
 90. Pagination chuẩn nên implement thế nào?
 91. CORS là gì? Khi nào lỗi? (Frontend rất hay bị)
+GRAPHQL trong java
 
 ---
 

@@ -1,7 +1,3 @@
-Dưới đây là **bộ câu hỏi được chọn lọc — “thực tế nhất”, “hay gặp nhất” và “bị hỏi nhiều nhất”** khi phỏng vấn Java + Spring Boot (Junior → Middle → Senior).
-Tổng số rút gọn còn **~80 câu**, chia theo nhóm, đủ dùng khi phỏng vấn thật.
-
----
 
 # I. JAVA CORE – CÂU HỎI THỰC TẾ NHẤT (20 câu)
 
